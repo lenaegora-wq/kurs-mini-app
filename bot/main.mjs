@@ -1,4 +1,5 @@
 import {search} from './search.mjs'
+import {countries,name,match,nearby} from './countries.mjs'
 import {setTimeout as delay} from 'node:timers/promises'
 
 const token=process.env.TELEGRAM_BOT_TOKEN
@@ -23,10 +24,31 @@ async function telegram(method,body){
   return data.result
 }
 const send=(chat_id,text,reply_markup=menu)=>telegram('sendMessage',{chat_id,text,reply_markup,link_preview_options:{is_disabled:true}})
-const mapSearch=()=>({inline_keyboard:[
-  [{text:'Открыть поиск на карте',url:'https://www.google.com/maps/search/?api=1&query=currency+exchange+near+me'}],
+const mapSearch=(code,origin,items=[])=>({inline_keyboard:[
+  ...items.map((p,i)=>[{text:'Маршрут №'+(i+1),url:'https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lon+'&travelmode=walking'}]),
+  [{text:'Искать рядом в Google Maps',url:'https://www.google.com/maps/search/currency+exchange/@'+origin.map(n=>n.toFixed(2)).join(',')+',15z'}],
   [rates]
 ]})
+function countryMenu(list,page=0){
+  const rows=[]
+  const part=list.slice(page*12,page*12+12)
+  for(let i=0;i<part.length;i+=2)rows.push(part.slice(i,i+2).map(c=>({text:name(c)})))
+  const nav=[]
+  if(page)nav.push({text:'← Назад'})
+  if((page+1)*12<list.length)nav.push({text:'Далее →'})
+  if(nav.length)rows.push(nav)
+  if(list!==countries)rows.push([{text:'Все страны'}])
+  return keyboard(rows)
+}
+async function localMap(id,origin,code,prefix){
+  let items=[]
+  try{items=await nearby(origin,code)}catch{
+    return send(id,prefix+' Поиск точек временно недоступен. Попробуйте открыть карту.',mapSearch(code,origin))
+  }
+  if(!items.length)return send(id,prefix+' В выбранной стране в радиусе 5 км точек на карте не найдено. Проверьте страну и геопозицию.',mapSearch(code,origin))
+  const lines=items.map((p,i)=>[(i+1)+'. '+p.title+' · '+Math.round(p.km*1000)+' м',p.address,p.phone].filter(Boolean).join('\n'))
+  return send(id,[name(code)+' · '+prefix,...lines,'Расстояние по прямой. Уточните часы работы и курс перед поездкой. © OpenStreetMap contributors · https://www.openstreetmap.org/copyright'].join('\n\n'),mapSearch(code,origin,items))
+}
 function describe(label,item,code){
   const time=new Date(item.date*1000).toLocaleTimeString('ru',{timeZone:'Asia/Almaty',hour:'2-digit',minute:'2-digit'})
   return [label+' · '+item.name,item.address,
@@ -42,31 +64,46 @@ async function handle(m){
     sessions.delete(id)
     return send(id,'Конвертер и курсы ЦБ РФ',{inline_keyboard:[[rates]]})
   }
-  if(text===find||text==='/exchange'){
-    sessions.delete(id)
-    return send(id,'Какую валюту вы отдаёте? Сейчас сравнение доступно для обмена с тенге в городах Казахстана. В других странах можно найти точки на карте.',
-      keyboard([[{text:'Отдаю валюту за тенге'}],[{text:'Отдаю тенге за валюту'}],[{text:'Другая страна'}]]))
+  if(text===find||text==='/exchange'||text==='Все страны'||text==='Изменить страну'){
+    const list=text==='Все страны'?countries:['KZ','TR','GE','TH','AE','RU','AM','UZ','CN','EG','VN','ID']
+    sessions.set(id,{list,page:0,until:Date.now()+600000})
+    return send(id,'В какой стране вы находитесь? Выберите кнопку или напишите название страны.',countryMenu(list))
   }
-  if(text==='Другая страна'){
-    sessions.delete(id)
-    return send(id,'Откройте карту и разрешите ей определить ваше положение. Для этого региона у меня нет проверенных курсов отдельных точек.',mapSearch())
+  if(s?.list&&s.until>Date.now()&&text&&!text.startsWith('/')&&text!==back.text){
+    if(['← Назад','Далее →'].includes(text)){
+      s.page=Math.max(0,Math.min(Math.ceil(s.list.length/12)-1,s.page+(text==='← Назад'?-1:1)))
+      return send(id,'Выберите страну · '+(s.page+1)+'/'+Math.ceil(s.list.length/12),countryMenu(s.list,s.page))
+    }
+    const choices=match(text)
+    if(choices.length!==1){
+      s.list=choices.length?choices:countries
+      s.page=0
+      return send(id,choices.length?'Уточните страну':'Страна не найдена. Попробуйте другое название.',countryMenu(s.list))
+    }
+    s.country=choices[0]
+    delete s.list
+    if(s.country!=='KZ')return send(id,name(s.country)+' · Доступен поиск ближайших точек без сравнения курсов. Отправьте геопозицию или точку на карте. Для поиска Photon и ссылки Google Maps координаты округляются до 0,01°.',
+      keyboard([[{text:'📍 Поделиться геопозицией',request_location:true}],[{text:'Изменить страну'}]]))
+    return send(id,'Казахстан · Какую валюту вы отдаёте?',keyboard([[{text:'Отдаю валюту за тенге'}],[{text:'Отдаю тенге за валюту'}],[{text:'Изменить страну'}]]))
   }
-  if(['Отдаю валюту за тенге','Отдаю тенге за валюту'].includes(text)){
+  if(s?.country==='KZ'&&s.until>Date.now()&&['Отдаю валюту за тенге','Отдаю тенге за валюту'].includes(text)){
     const buy=text.startsWith('Отдаю тенге')
-    sessions.set(id,{buy,until:Date.now()+600000})
+    sessions.set(id,{country:'KZ',buy,until:Date.now()+600000})
     return send(id,buy?'Какую валюту хотите получить?':'Какую валюту хотите обменять?',keyboard([pairs.slice(0,3),pairs.slice(3)].map(row=>row.map(text=>({text})))))
   }
-  if(s && s.until>Date.now() && pairs.includes(text)){
+  if(typeof s?.buy==='boolean' && s.until>Date.now() && pairs.includes(text)){
     s.code=text
-    return send(id,(s.buy?'KZT → '+text:text+' → KZT')+'\nОтправьте разовую геопозицию или точку на карте. Бот использует координаты для расчёта расстояний и не сохраняет их. Источнику курсов передаётся только город.',
+    return send(id,(s.buy?'KZT → '+text:text+' → KZT')+'\nОтправьте разовую геопозицию или точку на карте. Kurs.kz получит только город. При отсутствии курсов для поиска Photon и ссылки Google Maps координаты округляются до 0,01°.',
       keyboard([[{text:'📍 Поделиться геопозицией',request_location:true}]]))
   }
-  if(m.location && s?.code && s.until>Date.now()){
+  if(m.location && s?.country && (s.country!=='KZ'||s.code) && s.until>Date.now()){
     sessions.delete(id)
+    const origin=[m.location.latitude,m.location.longitude]
+    if(s.country!=='KZ')return localMap(id,origin,s.country,'Ближайшие точки без сравнения курсов.')
     let result
     try{result=await search([m.location.latitude,m.location.longitude],s.code,s.buy)}
-    catch{return send(id,'Источник курсов временно недоступен. Попробуйте позже или откройте карту.',mapSearch())}
-    if(!result?.best)return send(id,result?'В пределах 5 км нет открытых точек со свежим розничным курсом для этой пары.':'Для этой местности сравнение курсов пока недоступно.',mapSearch())
+    catch{return localMap(id,origin,s.country,'Источник курсов временно недоступен.')}
+    if(!result?.best)return localMap(id,origin,s.country,'Нет свежих предложений по этой паре. Показываю точки без сравнения цен.')
     const {nearest,best,count,radius}=result
     const list=[[count===1?'Единственное предложение':best===nearest?'Лучший курс и ближайшая точка':'Лучший курс',best]]
     if(nearest!==best)list.push(['Ближайшая точка',nearest])
@@ -81,6 +118,7 @@ async function handle(m){
 
 async function run(){
   const profile=await telegram('getMe',{})
+  if(profile.username.toLowerCase()!=='change_for_travel_bot')throw Error('Wrong bot')
   if((await telegram('getWebhookInfo',{})).url)throw Error('Webhook already configured')
   await telegram('setMyCommands',{commands:[{command:'start',description:'Главное меню'},{command:'exchange',description:'Найти обменник'},{command:'rates',description:'Курсы валют'}]})
   console.log('Бот запущен @'+profile.username)
@@ -99,4 +137,4 @@ async function run(){
     }
   }
 }
-run().catch(e=>{console.error('Запуск остановлен.',/^Telegram \d+$|^Webhook already configured$/.test(e.message)?e.message:'Проверьте соединение и токен.');process.exitCode=1})
+run().catch(e=>{console.error('Запуск остановлен.',/^Telegram \d+$|^Webhook already configured$|^Wrong bot$/.test(e.message)?e.message:'Проверьте соединение и токен.');process.exitCode=1})
