@@ -1,0 +1,59 @@
+@font-face{font-family:Manrope;src:url(fonts/latin.woff2);font-weight:200 800}
+@font-face{font-family:Manrope;src:url(fonts/cyr.woff2);font-weight:200 800;unicode-range:U+0400-045F}
+*{box-sizing:border-box}
+body{margin:0;background:#101419;color:#f6f8fc;font:600 16px Manrope,sans-serif;--mint:#83f3ce;--muted:#9ba5b3;color-scheme:dark}
+main{width:min(100%,550px);margin:auto;padding:calc(22px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
+header,.heading,.field,.row,.item,button,.divider{display:flex;align-items:center}
+header{gap:9px;margin-bottom:22px}
+.logo{fill:var(--mint)}
+h1,h2{margin:0;letter-spacing:-.045em}
+h1{font-size:29px;font-weight:800}
+h2{font-size:22px}
+button,input{border:0;font:inherit;color:inherit;background:none;padding:0;min-width:0}
+button{cursor:pointer;justify-content:center;transition:background .15s,transform .15s}
+button:active{transform:scale(.96)}
+button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+header button,.heading button,#swap{border-radius:50%;width:42px;height:42px;background:#21272f}
+header button,.heading div{margin-right:0;margin-left:auto}
+.heading div{margin:0 auto 0 0}
+.card{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(112deg,#a4f6db,#7eeccd 63%,#65dfcc);color:#0a2b27;padding:22px 24px;border-radius:26px}
+#waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:#138c80;opacity:.24;fill:none}
+label,#ratio{font-size:14px;color:#285d52;font-weight:700}
+.field{margin-top:5px;gap:8px}
+.field input{width:100%;font-size:39px;font-weight:800;letter-spacing:-.045em;height:55px;outline:none}
+.field input:focus{box-shadow:0 2px #147762}
+.field button{gap:8px;background:#f4fffbdb;padding:9px 13px;border-radius:25px;flex:none;font-weight:800}
+.field svg{width:16px}
+img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.field img{width:26px;height:26px}
+.divider{height:1px;background:#195c513d;justify-content:center;margin:25px 0 18px}
+#swap{background:#102824;color:white;width:44px;height:44px;border:3px solid #91f0d4;box-sizing:content-box}
+#ratio{margin-top:14px}
+.heading{gap:9px;margin:27px 0 9px}
+small,.name,footer,a{color:var(--muted);font-size:13px}
+.row{border-bottom:1px solid #ffffff12}
+.item{flex:1;text-align:left;gap:12px;padding:14px 0;justify-content:flex-start}
+.item b,.name{display:block}
+.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.info{width:31%}
+.item .chart{width:22%;height:36px;margin:auto;stroke:none}
+.price{margin-left:auto;text-align:right;font-size:17px;font-weight:800}
+.price span{display:block;font-size:13px;font-weight:700;margin-top:2px}
+.pin{padding:12px 1px 12px 14px;color:#697485}
+.pin svg{width:18px}
+[aria-pressed=true] svg{fill:var(--mint);stroke:var(--mint)}
+footer{text-align:center;line-height:2;margin-top:26px;font-size:12px}
+dialog{background:#191f26;color:white;border:0;border-radius:22px;width:min(94%,500px);padding:20px;max-height:80dvh}
+dialog::backdrop{background:#040709b3}
+dialog header{margin-bottom:14px}
+#close{font-size:25px}
+#query{background:#2b333d;width:100%;padding:14px;border-radius:14px;margin-bottom:6px}
+#options{overflow:auto;height:48dvh}
+#options .info{flex:1}
+#notice{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#fff;color:#121820;padding:12px 18px;border-radius:20px;font-size:14px;width:max-content;max-width:90%}
+#reload:disabled svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(hover:hover){.item:hover{color:var(--mint)}header button:hover,.heading button:hover{background:#323a45}}
+@media(max-width:440px){main{padding-inline:15px}.card{padding:18px}.item{gap:9px}.price{font-size:16px}.pin{padding-left:10px}.chart{width:18%}.name{font-size:12px}.field button{padding:8px 11px}}
+@media(max-width:440px){.item .chart{width:18%}}
+@media(max-width:360px){.chart{display:none}.info{flex:1}.field button{gap:5px}.card{padding:16px}}
